@@ -103,7 +103,12 @@ def picture(xml=None):
     if len(seen) != int(m[3]) or sum(1 for s in seen if s[3]) != int(m[4]) or not chips or any(r >= tall or c >= wide for r, c, *_ in seen): return None
     return {"wide": wide, "tall": tall, "cells": {r * wide + c: {"n": n, "done": d, "at": at, "row": r} for r, c, n, d, at in seen}, "chips": chips, "painted": int(m[4]), "sheet": tuple(int(m[i]) for i in (5, 6, 7, 8))}
 def read(what, side=None, counts=None):
-    p = wait(picture, 10); check(p is not None, f"{what}: the game tells a screen reader every cell, the number of its colour and the colours to choose from")
+    p = wait(picture, 10)
+    if p is None:
+        # What the screen did tell is said and kept, so that a failure here can be told apart: no sheet, cells missing, or no colours.
+        xml = screen(); (OUT / "failed.xml").write_text(xml, "utf-8")
+        print(f"{what}: the screen told {len(xml)} characters, the sheet as {re.findall(r'content-desc=.(\d+번째 그림[^>]{0,60})', xml)[:2]}, {len(re.findall(r'행 \d+열, \d+번 색', xml))} cells and {len(re.findall(r'번 색, (?:\d+칸 남음|다 칠함)', xml))} colours", flush=True)
+    check(p is not None, f"{what}: the game tells a screen reader every cell, the number of its colour and the colours to choose from")
     if side: check((p["wide"], p["tall"]) == (side, side), f"{what} is {side} cells each way")
     # Every cell lies where its row and column say, on a grid over the sheet the screen tells of.
     l, t, r, b = p["sheet"]; cw, ch = (r - l) / p["wide"], (b - t) / p["tall"]; far = max(max(abs(c["at"][0] - (l + (i % p["wide"] + .5) * cw)), abs(c["at"][1] - (t + (i // p["wide"] + .5) * ch))) for i, c in p["cells"].items())
