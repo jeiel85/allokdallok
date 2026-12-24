@@ -158,7 +158,7 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
         }
         /** Paints one cell in its own colour, whatever the brush carries: what a screen reader does with a cell. */
         fun dab(cell: Int) {
-            val n = picture.cells[cell]; if (n == 0 || painting.done) return
+            val n = picture.cells[cell]; if (n == 0 || painting.done || painting.painted(cell)) return
             chosen = n; painting.stroke()
             if (painting.paint(cell, n)) { spread(cell); save(painting.log) } else version++
         }
@@ -213,16 +213,17 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
         }
         // The picture as a screen reader meets it: the sheet, and every cell by its row and column with the number of its colour. A cell can be painted from there.
         val done = if (version >= 0) total - painting.left else 0
-        val saying = if (finished) "${picture.number}번째 그림 ${picture.name}, 다 칠했어요" else "${picture.number}번째 그림, 칸 ${total}개 가운데 ${done}개를 칠했어요"
+        val saying = if (finished) "${picture.number}번째 그림 ${picture.name}, 다 칠했어요" else "${picture.number}번째 그림, 가로 ${picture.wide}칸 세로 ${picture.tall}칸, 칸 ${total}개 가운데 ${done}개를 칠했어요"
         lay.sheet.let { m -> Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(m.left.roundToInt(), m.top.roundToInt()) }.size((m.width / px).dp, (m.height / px).dp).semantics { contentDescription = saying }) }
         if (version >= 0 && !finished) {
             val spot = lay.cell * .8f
             for (c in picture.cells.indices) {
                 val n = picture.cells[c]; if (n == 0) continue
-                val words = "${c / picture.wide + 1}행 ${c % picture.wide + 1}열, ${n}번 색, " + if (painting.painted(c)) "칠함" else "아직"
+                val wet = painting.painted(c); val words = "${c / picture.wide + 1}행 ${c % picture.wide + 1}열, ${n}번 색, " + if (wet) "칠함" else "아직"
                 Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((lay.middle(c).x - spot / 2).roundToInt(), (lay.middle(c).y - spot / 2).roundToInt()) }.size((spot / px).dp).semantics {
                     contentDescription = words
-                    onClick("칠하기") { dab(c); true }
+                    // A painted cell has nothing left to do.
+                    if (!wet) onClick("칠하기") { dab(c); true }
                 })
             }
         }
@@ -251,7 +252,8 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
                 }
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (done > 0 || picture.number > 2) "" else if (picture.number == 1) "아래에서 색을 고르고, 같은 번호 칸을 누르거나 문질러 칠해요" else "다른 번호 칸을 누르면 그 색이 골라져요",
+                // The words stay for the whole picture: a bar that grew lower at the first cell painted would move the picture under the finger.
+                Text(if (picture.number == 1) "아래에서 색을 고르고, 같은 번호 칸을 누르거나 문질러 칠해요" else if (picture.number == 2) "다른 번호 칸을 누르면 그 색이 골라져요" else "",
                     Modifier.weight(1f).padding(start = 4.dp), color = desk.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Tool(Icons.AutoMirrored.Outlined.Undo, "하나 되돌리기", desk.ink) {
                     if (painting.undo() != null) { if (painting.left(chosen) == 0) (1..kinds).firstOrNull { painting.left(it) > 0 }?.let { chosen = it }; version++; save(painting.log); sound.tok(.18f) }

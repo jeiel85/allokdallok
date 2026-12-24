@@ -95,17 +95,19 @@ def picture(xml=None):
     """The picture as the screen tells it: how wide and tall it is, for every cell to paint (by its place in the rows) the number of its colour, whether it is painted and where its middle is,
     and the colours to choose from: the cells each has left, whether the brush carries it, and where to tap it. None once the picture is finished, or while the screen is not all there."""
     xml = xml or screen()
-    m = re.search(r'content-desc="\d+번째 그림, 칸 (\d+)개 가운데 (\d+)개를 칠했어요"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    m = re.search(r'content-desc="\d+번째 그림, 가로 (\d+)칸 세로 (\d+)칸, 칸 (\d+)개 가운데 (\d+)개를 칠했어요"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
     if not m: return None
     seen = [(int(k[1]) - 1, int(k[2]) - 1, int(k[3]), k[4] == "칠함", mid(k, 5)) for k in re.finditer(r'content-desc="(\d+)행 (\d+)열, (\d+)번 색, (칠함|아직)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)]
     chips = {int(k[1]): {"left": int(k[2] or 0), "on": bool(k[3]), "at": mid(k, 4)} for k in re.finditer(r'content-desc="(\d+)번 색, (?:(\d+)칸 남음|다 칠함)(, 고름)?"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)}
-    if len(seen) != int(m[1]) or sum(1 for s in seen if s[3]) != int(m[2]) or not chips: return None
-    xs = sorted({round(s[4][0]) for s in seen}); pitch = min(b - a for a, b in zip(xs, xs[1:]) if b - a > 3)
-    wide = round((int(m[5]) - int(m[3])) / pitch); tall = round((int(m[6]) - int(m[4])) / pitch)
-    return {"wide": wide, "tall": tall, "cells": {r * wide + c: {"n": n, "done": d, "at": at, "row": r} for r, c, n, d, at in seen}, "chips": chips, "painted": int(m[2])}
+    wide, tall = int(m[1]), int(m[2])
+    if len(seen) != int(m[3]) or sum(1 for s in seen if s[3]) != int(m[4]) or not chips or any(r >= tall or c >= wide for r, c, *_ in seen): return None
+    return {"wide": wide, "tall": tall, "cells": {r * wide + c: {"n": n, "done": d, "at": at, "row": r} for r, c, n, d, at in seen}, "chips": chips, "painted": int(m[4]), "sheet": tuple(int(m[i]) for i in (5, 6, 7, 8))}
 def read(what, side=None, counts=None):
     p = wait(picture, 10); check(p is not None, f"{what}: the game tells a screen reader every cell, the number of its colour and the colours to choose from")
     if side: check((p["wide"], p["tall"]) == (side, side), f"{what} is {side} cells each way")
+    # Every cell lies where its row and column say, on a grid over the sheet the screen tells of.
+    l, t, r, b = p["sheet"]; cw, ch = (r - l) / p["wide"], (b - t) / p["tall"]; far = max(max(abs(c["at"][0] - (l + (i % p["wide"] + .5) * cw)), abs(c["at"][1] - (t + (i // p["wide"] + .5) * ch))) for i, c in p["cells"].items())
+    if far > 3: print(f"{what}: the sheet is told at {p['sheet']}, and a cell lies {far:.0f} px from where that would put it", flush=True)
     mine = {k: sum(1 for c in p["cells"].values() if c["n"] == k and not c["done"]) for k in p["chips"]}
     check(mine == {k: v["left"] for k, v in p["chips"].items()} and set(c["n"] for c in p["cells"].values()) <= set(p["chips"]) and sum(1 for v in p["chips"].values() if v["on"]) == 1, f"{what}: every colour is told with the cells it has left ({mine}), and the brush carries one of them")
     if counts: check({k: sum(1 for c in p["cells"].values() if c["n"] == k) for k in p["chips"]} == counts, f"{what} has the cells it was drawn with: {counts}")

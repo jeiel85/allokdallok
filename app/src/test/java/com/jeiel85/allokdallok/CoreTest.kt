@@ -74,6 +74,10 @@ class CoreTest {
         assertEquals(2, painting.count); assertEquals(reds.take(4).joinToString(".") + "," + reds[4] + "." + reds[5], painting.log)
         assertEquals(listOf(reds[4], reds[5]), painting.undo()); assertFalse(painting.painted(reds[4])); assertTrue(painting.painted(reds[3])); assertEquals(picture.count(1) - 4, painting.left(1))
         assertEquals(reds.take(4), painting.undo()); assertEquals(picture.count, painting.left); assertEquals("", painting.log); assertNull(painting.undo())
+        // What is painted after a stroke was taken back does not join the stroke before it.
+        val mid = Painting(picture); mid.stroke(); mid.paint(reds[0], 1); mid.stroke(); mid.paint(reds[1], 1)
+        assertEquals(listOf(reds[1]), mid.undo()); assertTrue(mid.paint(reds[2], 1)); assertEquals(2, mid.count); assertEquals("${reds[0]},${reds[2]}", mid.log)
+        assertEquals(listOf(reds[2]), mid.undo()); assertTrue(mid.painted(reds[0]))
         // Without a stroke begun, what is painted is a stroke all the same.
         val plain = Painting(picture); assertTrue(plain.paint(reds[0], 1)); assertTrue(plain.paint(reds[1], 1)); assertEquals(1, plain.count); assertEquals(listOf(reds[0], reds[1]), plain.undo())
     }

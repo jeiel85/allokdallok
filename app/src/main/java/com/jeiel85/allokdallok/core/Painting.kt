@@ -40,13 +40,17 @@ class Painting(val picture: Picture, log: String = "") {
         return true
     }
 
-    /** Takes the last stroke back, and gives the cells it had painted; null when there is none, or the picture is done. */
+    /**
+     * Takes the last stroke back, and gives the cells it had painted; null when there is none, or the picture is done.
+     * What is painted after that is a stroke of its own, also when the finger that made the stroke taken back is still down.
+     */
     fun undo(): List<Int>? {
         if (done) return null
         while (strokes.isNotEmpty() && strokes.last().isEmpty()) strokes.removeAt(strokes.size - 1)
         if (strokes.isEmpty()) return null
         val last = strokes.removeAt(strokes.size - 1)
         for (cell in last) { done_[cell] = false; remaining[picture.cells[cell]]++ }
+        stroke()
         return last
     }
 
