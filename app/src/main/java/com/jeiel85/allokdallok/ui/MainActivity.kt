@@ -140,6 +140,8 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
         // The bars stand beside the picture only where the window is wide enough for a column of them; a window a little wider than tall keeps them above and below.
         val wide = w > h && w >= 500 * px; val bar = 60 * px; val gap = 16 * px
+        // A window lower than this cannot hold the colours and the buttons one above the other under the top bar.
+        val low = !wide && h / px < 300
         val side = if (wide) maxOf(.42f, 300 * px / w).coerceAtMost(.62f) else 1f
         // Under the picture stand the colours to choose from, and under them the bar of tools.
         val top = maxOf(bar, head.toFloat()); val below = maxOf(bar + 72 * px, foot.toFloat())
@@ -242,7 +244,8 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
         }
         // The colours and the bar of tools stand in one column: where large type makes them taller, they grow upwards together.
         if (!finished) Column(Modifier.align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter).fillMaxWidth(side).onSizeChanged { if (!wide) foot = it.height }) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            // A window too low for the colours above the buttons, a sliver of a split screen, has them side by side, without the words.
+            val chips: @Composable (Modifier) -> Unit = { place -> Row(place.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 for (n in 1..kinds) {
                     val left = if (version >= 0) painting.left(n) else 0; val colour = picture.colour(n); val on = n == chosen && left > 0
                     val words = "${n}번 색, " + (if (left == 0) "다 칠함" else "${left}칸 남음") + if (on) ", 고름" else ""
@@ -255,15 +258,22 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
                         Text(if (left == 0) " " else "$left", color = desk.ink, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                // The words stay for the whole picture: a bar that grew lower at the first cell painted would move the picture under the finger.
-                Text(if (picture.number == 1) "아래에서 색을 고르고, 같은 번호 칸을 누르거나 문질러 칠해요" else if (picture.number == 2) "다른 번호 칸을 누르면 그 색이 골라져요" else "",
-                    Modifier.weight(1f).padding(start = 4.dp), color = desk.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            } }
+            val tools: @Composable () -> Unit = {
                 Tool(Icons.AutoMirrored.Outlined.Undo, "하나 되돌리기", desk.ink) {
                     if (painting.undo() != null) { if (painting.left(chosen) == 0) (1..kinds).firstOrNull { painting.left(it) > 0 }?.let { chosen = it }; version++; save(painting.log); sound.tok(.18f) }
                 }
                 Tool(Icons.Outlined.Lightbulb, "한 칸 칠해 주기", desk.ink) { painting.help(chosen)?.let { cell -> chosen = picture.cells[cell]; spread(cell); save(painting.log) } }
+            }
+            if (low) Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { chips(Modifier.weight(1f)); tools() }
+            else {
+                chips(Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // The words stay for the whole picture: a bar that grew lower at the first cell painted would move the picture under the finger.
+                    Text(if (picture.number == 1) "아래에서 색을 고르고, 같은 번호 칸을 누르거나 문질러 칠해요" else if (picture.number == 2) "다른 번호 칸을 누르면 그 색이 골라져요" else "",
+                        Modifier.weight(1f).padding(start = 4.dp), color = desk.ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    tools()
+                }
             }
         }
         // The panel stays under the top bar, so the sound and album buttons can still be pressed; a window too low for both gives the panel all of its height.
