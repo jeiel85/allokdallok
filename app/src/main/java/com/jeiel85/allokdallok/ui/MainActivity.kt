@@ -214,17 +214,22 @@ private fun Play(painting: Painting, sound: Sound, soundOn: Boolean, setSound: (
         // The picture as a screen reader meets it: the sheet, and every cell by its row and column with the number of its colour. A cell can be painted from there.
         val done = if (version >= 0) total - painting.left else 0
         val saying = if (finished) "${picture.number}번째 그림 ${picture.name}, 다 칠했어요" else "${picture.number}번째 그림, 가로 ${picture.wide}칸 세로 ${picture.tall}칸, 칸 ${total}개 가운데 ${done}개를 칠했어요"
-        lay.sheet.let { m -> Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(m.left.roundToInt(), m.top.roundToInt()) }.size((m.width / px).dp, (m.height / px).dp).semantics { contentDescription = saying }) }
-        if (version >= 0 && !finished) {
-            val spot = lay.cell * .8f
-            for (c in picture.cells.indices) {
-                val n = picture.cells[c]; if (n == 0) continue
-                val wet = painting.painted(c); val words = "${c / picture.wide + 1}행 ${c % picture.wide + 1}열, ${n}번 색, " + if (wet) "칠함" else "아직"
-                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((lay.middle(c).x - spot / 2).roundToInt(), (lay.middle(c).y - spot / 2).roundToInt()) }.size((spot / px).dp).semantics {
-                    contentDescription = words
-                    // A painted cell has nothing left to do.
-                    if (!wet) onClick("칠하기") { dab(c); true }
-                })
+        // The cells are told of inside the sheet they belong to. Side by side with it they would hide it from a screen reader wherever no cell is blank:
+        // a thing a screen reader can act on counts as at least a fingertip wide, and a sheet full of such cells lies under them altogether.
+        lay.sheet.let { m ->
+            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(m.left.roundToInt(), m.top.roundToInt()) }.size((m.width / px).dp, (m.height / px).dp).semantics { contentDescription = saying }) {
+                if (version >= 0 && !finished) {
+                    val spot = lay.cell * .8f
+                    for (c in picture.cells.indices) {
+                        val n = picture.cells[c]; if (n == 0) continue
+                        val wet = painting.painted(c); val words = "${c / picture.wide + 1}행 ${c % picture.wide + 1}열, ${n}번 색, " + if (wet) "칠함" else "아직"
+                        Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((lay.middle(c).x - spot / 2 - m.left).roundToInt(), (lay.middle(c).y - spot / 2 - m.top).roundToInt()) }.size((spot / px).dp).semantics {
+                            contentDescription = words
+                            // A painted cell has nothing left to do.
+                            if (!wet) onClick("칠하기") { dab(c); true }
+                        })
+                    }
+                }
             }
         }
         Row(Modifier.align(Alignment.TopEnd).fillMaxWidth(side).heightIn(min = 60.dp).onSizeChanged { head = it.height }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
